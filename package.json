@@ -8,5 +8,9 @@
   },
   "peerDependencies": {
     "typescript": "^6"
+  },
+  "dependencies": {
+    "bullmq": "^6.7.15",
+    "ioredis": "^6.2.0"
   }
 }
