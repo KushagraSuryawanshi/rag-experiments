@@ -1,6 +1,7 @@
 import { UnrecoverableError, Worker } from "bullmq";
 import { chunkDocuments } from "./ingestion/chunk";
 import { loadPdf } from "./ingestion/load-pdf";
+import { embedTexts } from "./vector/embed";
 import { QUEUE_NAME, createWorkerConnection, type DocumentIndexingJob } from "./queue";
 
 const connection = createWorkerConnection();
@@ -17,7 +18,13 @@ const worker = new Worker<DocumentIndexingJob>(
       throw err;
     });
     const chunks = await chunkDocuments(pages);
-    console.log(`[worker] ${documentId}: ${pages.length} pages -> ${chunks.length} chunks`);
+    const { usage } = await embedTexts(chunks.map((c) => c.pageContent));
+    console.log(
+      `[worker] ${documentId}: ${pages.length} pages -> ${chunks.length} chunks -> ` +
+        `${usage.promptTokens} tokens in ${usage.requests} requests`,
+    );
+    // Stored by BullMQ as the job's return value, for later evaluation.
+    return { documentId, chunks: chunks.length, embeddingUsage: usage };
   },
   { connection },
 );
