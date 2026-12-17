@@ -2,7 +2,10 @@ import { UnrecoverableError, Worker } from "bullmq";
 import { chunkDocuments } from "./ingestion/chunk";
 import { loadPdf } from "./ingestion/load-pdf";
 import { embedTexts } from "./vector/embed";
+import { ensureCollection } from "./vector/qdrant";
 import { QUEUE_NAME, createWorkerConnection, type DocumentIndexingJob } from "./queue";
+
+await ensureCollection(); // fail fast before taking jobs
 
 const connection = createWorkerConnection();
 
