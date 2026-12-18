@@ -2,8 +2,12 @@ import { UnrecoverableError, Worker } from "bullmq";
 import { chunkDocuments } from "./ingestion/chunk";
 import { loadPdf } from "./ingestion/load-pdf";
 import { embedTexts } from "./vector/embed";
-import { ensureCollection } from "./vector/qdrant";
-import { QUEUE_NAME, createWorkerConnection, type DocumentIndexingJob } from "./queue";
+import { ensureCollection, upsertChunks } from "./vector/qdrant";
+import {
+  QUEUE_NAME,
+  createWorkerConnection,
+  type DocumentIndexingJob,
+} from "./queue";
 
 await ensureCollection(); // fail fast before taking jobs
 
@@ -17,22 +21,34 @@ const worker = new Worker<DocumentIndexingJob>(
 
     const pages = await loadPdf(filePath).catch((err) => {
       // A missing file won't appear on retry: fail now instead of retrying.
-      if (err?.code === "ENOENT") throw new UnrecoverableError(`file not found: ${filePath}`);
+      if (err?.code === "ENOENT")
+        throw new UnrecoverableError(`file not found: ${filePath}`);
       throw err;
     });
     const chunks = await chunkDocuments(pages);
-    const { usage } = await embedTexts(chunks.map((c) => c.pageContent));
+    const { vectors, usage } = await embedTexts(
+      chunks.map((c) => c.pageContent),
+    );
+    const stored = await upsertChunks(documentId, chunks, vectors);
     console.log(
       `[worker] ${documentId}: ${pages.length} pages -> ${chunks.length} chunks -> ` +
-        `${usage.promptTokens} tokens in ${usage.requests} requests`,
+        `${usage.promptTokens} tokens in ${usage.requests} requests -> ` +
+        `${stored.points} points in ${stored.batches} upserts`,
     );
     // Stored by BullMQ as the job's return value, for later evaluation.
-    return { documentId, chunks: chunks.length, embeddingUsage: usage };
+    return {
+      documentId,
+      chunks: chunks.length,
+      embeddingUsage: usage,
+      points: stored.points,
+    };
   },
   { connection },
 );
 
-worker.on("failed", (job, err) => console.error(`[worker] job ${job?.id} failed:`, err));
+worker.on("failed", (job, err) =>
+  console.error(`[worker] job ${job?.id} failed:`, err),
+);
 worker.on("error", (err) => console.error("[worker] error:", err));
 
 let shuttingDown = false;
