@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import type { Response } from "openai/resources/responses/responses";
 
 // Shared by the vector and vectorless pipelines: it only needs text, so it
 // knows nothing about Qdrant or how the context was retrieved.
@@ -52,7 +53,7 @@ export function buildContext(chunks: ContextChunk[]): string {
 }
 
 let client: OpenAI | undefined; // created on first use: reads OPENAI_API_KEY
-const openai = () => (client ??= new OpenAI());
+export const openai = () => (client ??= new OpenAI());
 
 const emptyUsage = (model: string): GenerationUsage => ({
   model,
@@ -82,24 +83,29 @@ export async function generateAnswer(
     store: false, // evaluation traffic doesn't need to be kept on OpenAI's side
   });
 
-  // A truncated answer would silently skew evaluation scores: fail loudly.
+  assertCompleted(response, "answer generation");
+
+  return { answer: response.output_text.trim(), responseId: response.id, usage: toUsage(response) };
+}
+
+// Shared with other Responses API callers (e.g. query translation).
+export function assertCompleted(response: Response, task: string) {
+  // A truncated output would silently skew evaluation scores: fail loudly.
   if (response.status !== "completed") {
     const reason = response.incomplete_details?.reason ?? response.error?.message ?? "unknown";
-    throw new Error(`answer generation ${response.status ?? "failed"}: ${reason}`);
+    throw new Error(`${task} ${response.status ?? "failed"}: ${reason}`);
   }
+}
 
+export function toUsage(response: Response): GenerationUsage {
   const u = response.usage;
   return {
-    answer: response.output_text.trim(),
-    responseId: response.id,
-    usage: {
-      model: response.model,
-      inputTokens: u?.input_tokens ?? 0,
-      cachedInputTokens: u?.input_tokens_details?.cached_tokens ?? 0,
-      outputTokens: u?.output_tokens ?? 0,
-      reasoningTokens: u?.output_tokens_details?.reasoning_tokens ?? 0,
-      totalTokens: u?.total_tokens ?? 0,
-      requests: 1,
-    },
+    model: response.model,
+    inputTokens: u?.input_tokens ?? 0,
+    cachedInputTokens: u?.input_tokens_details?.cached_tokens ?? 0,
+    outputTokens: u?.output_tokens ?? 0,
+    reasoningTokens: u?.output_tokens_details?.reasoning_tokens ?? 0,
+    totalTokens: u?.total_tokens ?? 0,
+    requests: 1,
   };
 }

@@ -1,15 +1,11 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
-// Stand-in for the OpenAI SDK: no API key or network needed.
-const create = mock(async (_body: any): Promise<any> => completed("Multi-head attention runs heads in parallel [1]."));
-mock.module("openai", () => ({
-  default: class {
-    responses = { create };
-  },
-}));
-const { GENERATION_MODEL, INSTRUCTIONS, NO_CONTEXT_ANSWER, buildContext, generateAnswer } = await import(
-  "./generate-answer"
-);
+import { GENERATION_MODEL, INSTRUCTIONS, NO_CONTEXT_ANSWER, buildContext, generateAnswer, openai } from "./generate-answer";
+
+// The real client is created, but `responses.create` is stubbed per test, so
+// no request is sent. A dummy key lets the client be built without .env.
+process.env.OPENAI_API_KEY ||= "test-key";
+const defaultResponse = async () => completed("Multi-head attention runs heads in parallel [1].");
 
 function completed(text: string) {
   return {
@@ -32,7 +28,11 @@ const chunks = [
   { text: "  The encoder has six layers.  ", metadata: { documentId: "doc-1", pageNumber: 3, chunkIndex: 9 } },
 ];
 
-beforeEach(() => create.mockClear());
+let create: ReturnType<typeof spyOn<any, "create">>;
+beforeEach(() => {
+  create = spyOn(openai().responses, "create").mockImplementation(defaultResponse as any);
+});
+afterEach(() => create.mockRestore());
 
 describe("buildContext", () => {
   test("numbers passages and labels their source", () => {
@@ -68,14 +68,14 @@ describe("generateAnswer", () => {
 
   test("sends grounding instructions, the context and the question", async () => {
     await generateAnswer("  What is multi-head attention? ", chunks);
-    const body = create.mock.calls[0]![0];
+    const body = create.mock.calls[0]![0] as any;
     expect(body).toMatchObject({ model: GENERATION_MODEL, instructions: INSTRUCTIONS, store: false });
     expect(body.input).toBe(`Context:\n\n${buildContext(chunks)}\n\nQuestion: What is multi-head attention?`);
   });
 
   test("uses a custom model when given", async () => {
     await generateAnswer("q", chunks, "gpt-other");
-    expect(create.mock.calls[0]![0].model).toBe("gpt-other");
+    expect((create.mock.calls[0]![0] as any).model).toBe("gpt-other");
   });
 
   test("with no chunks, answers 'I don't know' without calling the model", async () => {
