@@ -18,6 +18,7 @@ export async function ensureCollection() {
       await qdrant.createCollection(COLLECTION_NAME, {
         vectors: { size: VECTOR_SIZE, distance: DISTANCE },
       });
+      await ensurePayloadIndexes();
       return;
     } catch (err) {
       // Another process may have created it first; otherwise it's a real failure.
@@ -38,6 +39,17 @@ export async function ensureCollection() {
         `expected { size: ${VECTOR_SIZE}, distance: "${DISTANCE}" }. Not modifying it.`,
     );
   }
+  await ensurePayloadIndexes();
+}
+
+// Makes filtering by documentId fast. Creating an index that already exists
+// is a no-op in Qdrant, so this is safe on every startup.
+async function ensurePayloadIndexes() {
+  await qdrant.createPayloadIndex(COLLECTION_NAME, {
+    field_name: "documentId",
+    field_schema: "keyword",
+    wait: true,
+  });
 }
 
 export const UPSERT_BATCH_SIZE = Number(
