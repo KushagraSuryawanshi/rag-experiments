@@ -18,14 +18,20 @@ export async function retrieve(
   documentId?: string,
 ): Promise<RetrievedChunk[]> {
   if (!query.trim()) throw new Error("query must not be empty");
-  if (!Number.isInteger(topK) || topK < 1) {
-    throw new RangeError(`topK must be a positive integer, got ${topK}`);
-  }
-
+  assertTopK(topK); // before embedding, so a bad topK costs nothing
   const { vectors } = await embedTexts([query]);
-  const vector = vectors[0];
-  if (vector?.length !== VECTOR_SIZE) {
-    throw new Error(`query vector has ${vector?.length ?? 0} dimensions, expected ${VECTOR_SIZE}`);
+  return searchByVector(vectors[0]!, topK, documentId);
+}
+
+// The Qdrant half of retrieve(), for callers that embed their own queries.
+export async function searchByVector(
+  vector: number[],
+  topK = DEFAULT_TOP_K,
+  documentId?: string,
+): Promise<RetrievedChunk[]> {
+  assertTopK(topK);
+  if (vector.length !== VECTOR_SIZE) {
+    throw new Error(`query vector has ${vector.length} dimensions, expected ${VECTOR_SIZE}`);
   }
 
   const { points } = await qdrant.query(COLLECTION_NAME, {
@@ -39,4 +45,10 @@ export async function retrieve(
     const { text, ...metadata } = p.payload as ChunkPayload;
     return { id: String(p.id), score: p.score, text, metadata };
   });
+}
+
+function assertTopK(topK: number) {
+  if (!Number.isInteger(topK) || topK < 1) {
+    throw new RangeError(`topK must be a positive integer, got ${topK}`);
+  }
 }
