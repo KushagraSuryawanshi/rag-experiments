@@ -1,0 +1,143 @@
+[
+  {
+    "title": "Abstract",
+    "node_id": "0000",
+    "start_index": 1,
+    "end_index": 2,
+    "summary": "The excerpt introduces the Transformer paper, its authors, affiliations, contributions, attribution permission, and publication details. It proposes an encoder–decoder sequence model based entirely on attention, eliminating recurrence and convolution. Experiments report improved translation quality, parallelizability, and training efficiency: 28.4 BLEU for WMT 2014 English–German and 41.8 for English–French, plus successful English constituency parsing. The introduction explains that recurrent models’ sequential computation limits parallelism, while attention can capture distant dependencies; the Transformer enables greater parallelization and reaches strong translation results with relatively little training. The background compares convolutional alternatives, whose path length for relating distant positions grows with distance, with the Transformer’s constant-operation connections, noting attention’s reduced resolution and multi-head attention’s role in addressing it. It defines self-attention, reviews its use in other language tasks and recurrent attention in memory networks, and claims the Transformer is the first transduction model relying solely on self-attention without RNNs or convolution. The architecture section begins by describing the standard encoder–decoder setup and autoregressive output generation."
+  },
+  {
+    "title": "Transformer Motivation and Background",
+    "node_id": "0001",
+    "start_index": 2,
+    "end_index": 2,
+    "key_items": [
+      "Introduction",
+      "Background"
+    ],
+    "summary": "The introduction reviews recurrent neural networks, especially LSTMs and gated RNNs, as established sequence-modeling methods, but notes that their sequential computation limits parallelization. Although attention models long-range dependencies and efficiency has improved through other techniques, attention is usually combined with recurrence. The paper proposes the Transformer, which replaces recurrence with attention to connect global input-output dependencies, enabling greater parallelism and strong translation quality after a short training run. The background compares convolutional sequence models, whose operation counts for relating distant positions grow with distance, with the Transformer’s constant-count approach; Multi-Head Attention helps address its reduced effective resolution. It defines self-attention and notes its use in several language tasks, and mentions recurrent-attention memory networks. The Transformer is presented as the first transduction model to rely entirely on self-attention, without sequence-aligned RNNs or convolution."
+  },
+  {
+    "title": "Model Architecture",
+    "node_id": "0002",
+    "start_index": 2,
+    "end_index": 6,
+    "summary": "The section presents the Transformer, an attention-only encoder-decoder designed to overcome recurrent networks’ sequential-computation bottleneck. It contrasts Transformer self-attention with convolutional and recurrent approaches, describing its parallelism, constant-length paths between positions, and trade-offs. The encoder and decoder each have six stacked layers with multi-head attention, position-wise feed-forward networks, residual connections, and layer normalization; decoder masking and shifted outputs preserve autoregressive generation. Scaled dot-product attention weights values by query-key compatibility, while multi-head attention uses parallel learned projections to capture different representation subspaces. Attention serves encoder self-attention, decoder self-attention, and decoder-to-encoder attention. Each feed-forward network applies two linear transformations with ReLU independently at each position. Learned token embeddings and the output softmax share weights, with embeddings scaled by the square root of their dimension. The section compares complexity, sequential operations, and path lengths across self-attention, recurrent, convolutional, and restricted-attention layers. Since the architecture lacks recurrence and convolution, positional encodings are added to embeddings; sinusoidal encodings are chosen to support relative-position learning and potentially generalize to longer sequences.",
+    "nodes": [
+      {
+        "title": "1 Introduction",
+        "node_id": "0003",
+        "start_index": 2,
+        "end_index": 2,
+        "summary": "The text introduces the Transformer, an attention-only sequence model proposed to overcome the sequential-computation bottleneck of recurrent networks such as LSTMs and GRUs. While attention helps capture distant dependencies, it was generally combined with recurrence; the Transformer instead enables greater parallelism and reportedly achieves state-of-the-art translation quality after 12 hours of training on eight P100 GPUs. Background compares convolutional models (Extended Neural GPU, ByteNet, ConvS2S), whose operations for relating distant positions increase with distance, with the Transformer’s constant-operation approach, noting its reduced resolution and the role of multi-head attention in addressing that limitation. It also reviews successful uses of self-attention and recurrent-attention memory networks, and claims the Transformer is the first transduction model to rely entirely on self-attention without aligned RNNs or convolutions. Finally, it outlines the standard encoder-decoder setup: the encoder maps input symbols to continuous representations, and an autoregressive decoder generates output symbols one at a time using previously generated symbols."
+      },
+      {
+        "title": "2 Background",
+        "node_id": "0004",
+        "start_index": 2,
+        "end_index": 3,
+        "summary": "The text contrasts convolutional sequence models—Extended Neural GPU, ByteNet, and ConvS2S—which parallelize position computations but require distance-dependent operations to connect distant positions, with the Transformer, which uses a constant number at the cost of reduced resolution; Multi-Head Attention addresses that trade-off. It defines self-attention (intra-attention) and notes its use in reading comprehension, summarization, textual entailment, and sentence representations. End-to-end memory networks use recurrent attention and perform well on simple question answering and language modeling. The Transformer is presented as the first transduction model relying entirely on self-attention, without aligned RNNs or convolutions. The text then introduces its encoder-decoder architecture: the encoder maps input symbols to continuous representations, while an autoregressive decoder generates output symbols one at a time using previously generated symbols. Both components use stacked self-attention and point-wise fully connected layers."
+      },
+      {
+        "title": "Encoder and Decoder Stacks",
+        "node_id": "0005",
+        "start_index": 3,
+        "end_index": 3,
+        "summary": "The encoder has six identical layers, each containing multi-head self-attention and a position-wise feed-forward network. Residual connections followed by layer normalization surround both sub-layers; all sub-layers and embeddings use dimension 512. The decoder also has six layers, with the same two sub-layers plus a third multi-head attention sub-layer over encoder outputs. It uses residual connections and layer normalization throughout. Decoder self-attention masks subsequent positions, and output embeddings are shifted by one position, so each prediction depends only on earlier known outputs."
+      },
+      {
+        "title": "Attention",
+        "node_id": "0006",
+        "start_index": 3,
+        "end_index": 5,
+        "key_items": [
+          "3.1 Encoder and Decoder Stacks",
+          "Scaled Dot-Product Attention",
+          "Multi-Head Attention",
+          "3.2.1 Scaled Dot-Product Attention",
+          "Applications of Attention in our Model"
+        ],
+        "summary": "Attention maps queries and key-value pairs to a weighted sum of values, with weights determined by query-key compatibility. Scaled dot-product attention computes query-key dot products, divides by √dk, applies softmax, and weights the values; matrix operations allow queries to be processed together. Compared with additive attention, dot-product attention is faster and more space-efficient, but scaling prevents large dot products from pushing softmax into low-gradient regions. Multi-head attention applies learned projections to queries, keys, and values, runs several attention operations in parallel, then concatenates and projects their outputs. This lets the model attend to different representation subspaces; the described model uses eight heads with dk = dv = 64, at similar cost to full-dimensional single-head attention. The Transformer uses multi-head attention for encoder-decoder attention, where decoder queries attend to encoder outputs, and for encoder and decoder self-attention. Decoder self-attention is causally masked so each position can attend only to itself and earlier positions, preserving autoregressive generation."
+      },
+      {
+        "title": "Position-wise Feed-Forward Networks",
+        "node_id": "0007",
+        "start_index": 5,
+        "end_index": 5,
+        "summary": "3.3 Position-wise Feed-Forward Networks\nIn addition to attention sub-layers, each of the layers in our encoder and decoder contains a fully connected feed-forward network, which is applied to each position separately and identically. This consists of two linear transformations with a ReLU activation in between.\n(2)\nFFN(x) = max(0, xW1 + b1)W2 + b2\nWhile the linear transformations are the same across different positions, they use different parameters from layer to layer. Another way of describing this is as two convolutions with kernel size 1. The dimensionality of input and output is dmodel = 512, and the inner-layer has dimensionality\ndf f = 2048."
+      },
+      {
+        "title": "Embeddings and Softmax",
+        "node_id": "0008",
+        "start_index": 5,
+        "end_index": 6,
+        "key_items": [
+          "3.2.3 Applications of Attention in our Model",
+          "3.3 Position-wise Feed-Forward Networks"
+        ],
+        "summary": "The model uses learned embeddings of dimension d_model for input and output tokens, and a learned linear transformation plus softmax to produce next-token probabilities. The input and output embedding layers share weights with the pre-softmax transformation; embedding weights are scaled by √d_model. A table compares layer types by per-layer complexity, sequential operations, and maximum path length: self-attention costs O(n²d), has O(1) sequential operations and O(1) path length; recurrent layers cost O(nd²), require O(n) operations, and have O(n) path length; convolutional layers cost O(knd²), require O(1) operations, and have O(log_k n) path length; restricted self-attention costs O(rnd), requires O(1) operations, and has O(n/r) path length. Here n is sequence length, d representation dimension, k convolution kernel size, and r restricted-attention neighborhood size."
+      },
+      {
+        "title": "Positional Encoding",
+        "node_id": "0009",
+        "start_index": 6,
+        "end_index": 6,
+        "summary": "Because the model has no recurrence or convolution, positional information is added to the input embeddings in both encoder and decoder stacks. The encodings match the embedding dimension so they can be summed, and may be learned or fixed. This work uses sine and cosine functions at different frequencies, with wavelengths geometrically spanning 2π to 10000·2π. The choice was motivated by the hypothesis that fixed offsets could be represented through linear transformations of positional encodings, helping the model learn relative positions. Learned embeddings produced nearly identical results, but sinusoidal encodings were selected because they may generalize to sequence lengths beyond those seen in training."
+      }
+    ]
+  },
+  {
+    "title": "Why Self-Attention",
+    "node_id": "0010",
+    "start_index": 6,
+    "end_index": 7,
+    "key_items": [
+      "3.5 Positional Encoding"
+    ],
+    "summary": "The text compares self-attention with recurrent and convolutional layers for sequence modeling using computational cost, parallelism, and the path length needed to connect distant positions. Self-attention connects all positions with a constant number of sequential operations and is faster than recurrence when sequence length is below representation width; limiting attention to a local window can improve long-sequence efficiency but increases path length. Convolutions need multiple layers to connect all positions and are generally costlier, though separable convolutions reduce computation. Attention may also be interpretable, with heads learning distinct tasks and reflecting syntax or semantics. Training details include WMT 2014 English–German (4.5M sentence pairs, shared 37K BPE vocabulary) and English–French (36M sentences, 32K word-piece vocabulary), length-based batching of about 25K source and target tokens, and training on eight NVIDIA P100 GPUs. Base models ran 100K steps over 12 hours; big models ran 300K steps over 3.5 days. Optimization used Adam with specified β and ε values and a learning-rate schedule featuring 4,000 warmup steps, followed by inverse-square-root decay. The text introduces three training regularization methods but does not detail them in this excerpt."
+  },
+  {
+    "title": "Training",
+    "node_id": "0011",
+    "start_index": 7,
+    "end_index": 8,
+    "key_items": [
+      "Training Data and Batching; Hardware and Schedule; Optimizer",
+      "Training Data and Batching",
+      "Hardware and Schedule",
+      "Optimizer",
+      "Regularization",
+      "5 Training",
+      "5.1 Training Data and Batching; 5.2 Hardware and Schedule; 5.3 Optimizer",
+      "5.1 Training Data and Batching",
+      "5.2 Hardware and Schedule",
+      "5.3 Optimizer",
+      "5.4 Regularization"
+    ],
+    "summary": "The passage discusses Transformer efficiency and interpretability: limiting self-attention to a neighborhood of radius r could improve long-sequence computation but increases maximum path length to O(n/r); convolution requires multiple layers to connect positions and is generally costlier, while separable convolutions reduce cost to a level comparable to self-attention plus feed-forward layers. Attention heads may learn distinct, syntactic, and semantic behaviors. Training details include WMT 2014 English–German (4.5M sentence pairs, 37K shared BPE vocabulary) and English–French (36M sentences, 32K word-piece vocabulary), length-based batches of about 25K source and target tokens, and training on eight P100 GPUs. Base models ran 100K steps in 12 hours; large models ran 300K steps in 3.5 days. Adam used specified β and ε values, a 4,000-step warmup, then inverse-square-root learning-rate decay. Regularization included residual/embedding dropout (0.1 for base) and label smoothing (0.1), which worsens perplexity but improves accuracy and BLEU. A results table reports Transformer BLEU scores and training FLOPs against prior systems, showing improved translation quality at lower cost."
+  },
+  {
+    "title": "Results",
+    "node_id": "0012",
+    "start_index": 8,
+    "end_index": 10,
+    "key_items": [
+      "Machine Translation",
+      "Model Variations",
+      "6 Results",
+      "6.1 Machine Translation",
+      "English Constituency Parsing"
+    ],
+    "summary": "The results section reports that the Transformer big model sets a new WMT 2014 English–German record of 28.4 BLEU, over 2 BLEU above prior systems, while the base model also surpasses prior work at much lower training cost. On English–French, the big model scores 41.0 BLEU, outperforming prior single models at under one-quarter the cost of the previous best. It describes checkpoint averaging, beam-search and output-length settings, dropout, and how training compute is estimated. Component tests on English–German show that too few or too many attention heads and smaller key dimensions reduce quality; larger models improve results, dropout limits overfitting, and learned positional embeddings perform similarly to sinusoidal encodings. The text also evaluates English constituency parsing using WSJ-only and semi-supervised training, reporting strong Section 23 F1 scores with limited task-specific tuning. The Transformer beats prior systems except the recurrent neural network grammar and surpasses the Berkeley Parser even when trained on only about 40,000 WSJ sentences."
+  },
+  {
+    "title": "Conclusion",
+    "node_id": "0013",
+    "start_index": 10,
+    "end_index": 15,
+    "key_items": [
+      "References"
+    ],
+    "summary": "The conclusion introduces the Transformer as a sequence-transduction model built entirely on multi-head attention instead of recurrent encoder-decoder layers. It reports faster training than recurrent or convolutional models and state-of-the-art results on WMT 2014 English–German and English–French, with the best English–German model surpassing prior ensembles. Future work includes applying attention to other tasks and modalities, developing restricted local attention for large image, audio, and video inputs and outputs, and making generation less sequential. Training and evaluation code is linked, and the authors acknowledge Nal Kalchbrenner and Stephan Gouws. The text then lists 40 references on neural networks, attention, translation, language modeling, parsing, optimization, and related topics. The appendix presents attention visualizations from encoder self-attention layer 5: heads track long-distance phrase dependencies, appear to resolve anaphora, and learn distinct sentence-structure-related behaviors."
+  }
+]
