@@ -55,7 +55,7 @@ export function buildContext(chunks: ContextChunk[]): string {
 let client: OpenAI | undefined; // created on first use: reads OPENAI_API_KEY
 export const openai = () => (client ??= new OpenAI());
 
-const emptyUsage = (model: string): GenerationUsage => ({
+export const emptyUsage =(model: string): GenerationUsage => ({
   model,
   inputTokens: 0,
   cachedInputTokens: 0,
