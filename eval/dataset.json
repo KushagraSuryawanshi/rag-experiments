@@ -1,0 +1,142 @@
+{
+  "document": "docs/attention.pdf",
+  "pageNumbering": "1-based PDF page index (matches the printed page numbers)",
+  "pageMatch": "any: each listed page alone holds the answer; all: every listed page is needed; null: unanswerable",
+  "questions": [
+    {
+      "id": "direct-01",
+      "category": "direct",
+      "answerable": true,
+      "question": "How many identical layers make up the Transformer's encoder stack?",
+      "expectedAnswer": "6 identical layers.",
+      "relevantPages": [3],
+      "pageMatch": "any"
+    },
+    {
+      "id": "direct-02",
+      "category": "direct",
+      "answerable": true,
+      "question": "How many attention heads does the base Transformer use, and what are d_k and d_v for each head?",
+      "expectedAnswer": "8 heads, with d_k = d_v = 64.",
+      "relevantPages": [5, 9],
+      "pageMatch": "any"
+    },
+    {
+      "id": "direct-03",
+      "category": "direct",
+      "answerable": true,
+      "question": "What is the inner-layer dimensionality of the position-wise feed-forward network?",
+      "expectedAnswer": "d_ff = 2048.",
+      "relevantPages": [5, 9],
+      "pageMatch": "any"
+    },
+    {
+      "id": "direct-04",
+      "category": "direct",
+      "answerable": true,
+      "question": "What optimizer settings and how many warmup steps were used to train the Transformer?",
+      "expectedAnswer": "Adam with beta1 = 0.9, beta2 = 0.98 and epsilon = 10^-9, with 4000 warmup steps.",
+      "relevantPages": [7],
+      "pageMatch": "any"
+    },
+    {
+      "id": "direct-05",
+      "category": "direct",
+      "answerable": true,
+      "question": "What BLEU score did the big Transformer achieve on the WMT 2014 English-to-German translation task?",
+      "expectedAnswer": "28.4 BLEU.",
+      "relevantPages": [1, 8],
+      "pageMatch": "any"
+    },
+    {
+      "id": "paraphrased-01",
+      "category": "paraphrased",
+      "answerable": true,
+      "question": "Why do the authors shrink the query-key products by a constant before applying the softmax?",
+      "expectedAnswer": "For large d_k the dot products grow large in magnitude, pushing the softmax into regions with extremely small gradients; scaling by 1/sqrt(d_k) counteracts this.",
+      "relevantPages": [4],
+      "pageMatch": "any"
+    },
+    {
+      "id": "paraphrased-02",
+      "category": "paraphrased",
+      "answerable": true,
+      "question": "Without recurrence or convolution, how does the model know the order of the words in a sentence?",
+      "expectedAnswer": "Positional encodings, sine and cosine functions of different frequencies, are added to the input embeddings.",
+      "relevantPages": [6],
+      "pageMatch": "any"
+    },
+    {
+      "id": "paraphrased-03",
+      "category": "paraphrased",
+      "answerable": true,
+      "question": "What keeps the decoder from looking ahead at words it has not produced yet?",
+      "expectedAnswer": "Masking in the decoder's self-attention prevents positions from attending to subsequent positions, and the output embeddings are offset by one position.",
+      "relevantPages": [3],
+      "pageMatch": "any"
+    },
+    {
+      "id": "paraphrased-04",
+      "category": "paraphrased",
+      "answerable": true,
+      "question": "How long did it take to train the smaller Transformer model, and on what machine?",
+      "expectedAnswer": "About 12 hours (100,000 steps) on one machine with 8 NVIDIA P100 GPUs.",
+      "relevantPages": [7],
+      "pageMatch": "any"
+    },
+    {
+      "id": "multi-section-01",
+      "category": "multi-section",
+      "answerable": true,
+      "question": "How do the base and big Transformer models differ in configuration, training time and English-to-German BLEU?",
+      "expectedAnswer": "Base: d_model = 512, d_ff = 2048, h = 8, dropout 0.1, trained 100K steps (about 12 hours), 27.3 BLEU. Big: d_model = 1024, d_ff = 4096, h = 16, dropout 0.3, trained 300K steps (3.5 days), 28.4 BLEU.",
+      "relevantPages": [7, 8, 9],
+      "pageMatch": "all"
+    },
+    {
+      "id": "multi-section-02",
+      "category": "multi-section",
+      "answerable": true,
+      "question": "Which regularization techniques were used during training, and what did the model-variation experiments show about dropout?",
+      "expectedAnswer": "Residual dropout (0.1 for the base model) and label smoothing (0.1). The model variations showed dropout is very helpful in avoiding over-fitting.",
+      "relevantPages": [8, 9],
+      "pageMatch": "all"
+    },
+    {
+      "id": "multi-section-03",
+      "category": "multi-section",
+      "answerable": true,
+      "question": "How does self-attention compare with recurrent layers in complexity, sequential operations and path length, and how does the model compensate for the reduced resolution caused by averaging attention?",
+      "expectedAnswer": "Self-attention: O(n^2 * d) per layer, O(1) sequential operations, O(1) maximum path length; recurrent: O(n * d^2), O(n) and O(n). The reduced resolution is counteracted with multi-head attention.",
+      "relevantPages": [2, 6],
+      "pageMatch": "all"
+    },
+    {
+      "id": "unanswerable-01",
+      "category": "unanswerable",
+      "answerable": false,
+      "question": "What BLEU score does the Transformer achieve on WMT 2014 English-to-Spanish translation?",
+      "expectedAnswer": "Not in the paper: it reports English-to-German and English-to-French translation only.",
+      "relevantPages": [],
+      "pageMatch": null
+    },
+    {
+      "id": "unanswerable-02",
+      "category": "unanswerable",
+      "answerable": false,
+      "question": "How much GPU memory was needed to train the big Transformer model?",
+      "expectedAnswer": "Not in the paper: it gives the hardware (8 NVIDIA P100 GPUs), step times and training duration, but no memory figures.",
+      "relevantPages": [],
+      "pageMatch": null
+    },
+    {
+      "id": "unanswerable-03",
+      "category": "unanswerable",
+      "answerable": false,
+      "question": "How much did it cost in US dollars to train the big Transformer model?",
+      "expectedAnswer": "Not in the paper: training cost is reported only in floating-point operations, not in money.",
+      "relevantPages": [],
+      "pageMatch": null
+    }
+  ]
+}
