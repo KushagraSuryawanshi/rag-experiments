@@ -1,4 +1,4 @@
-import { embedTexts } from "./embed";
+import { embedTexts, type EmbeddingUsage } from "./embed";
 import { COLLECTION_NAME, VECTOR_SIZE, qdrant, type ChunkPayload } from "./qdrant";
 
 export const DEFAULT_TOP_K = 5;
@@ -11,16 +11,17 @@ export interface RetrievedChunk {
 }
 
 // Embeds the query with the indexing model and returns the topK closest
-// chunks, best first. Pass documentId to search only that document.
+// chunks, best first, with the embedding call's usage. Pass documentId to
+// search only that document.
 export async function retrieve(
   query: string,
   topK = DEFAULT_TOP_K,
   documentId?: string,
-): Promise<RetrievedChunk[]> {
+): Promise<{ chunks: RetrievedChunk[]; usage: EmbeddingUsage }> {
   if (!query.trim()) throw new Error("query must not be empty");
   assertTopK(topK); // before embedding, so a bad topK costs nothing
-  const { vectors } = await embedTexts([query]);
-  return searchByVector(vectors[0]!, topK, documentId);
+  const { vectors, usage } = await embedTexts([query]);
+  return { chunks: await searchByVector(vectors[0]!, topK, documentId), usage };
 }
 
 // The Qdrant half of retrieve(), for callers that embed their own queries.

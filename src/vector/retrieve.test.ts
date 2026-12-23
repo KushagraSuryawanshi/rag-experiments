@@ -26,8 +26,10 @@ beforeEach(() => {
 afterEach(() => query.mockRestore());
 
 describe("retrieve", () => {
-  test("returns chunks with score, text and metadata, best first", async () => {
-    expect(await retrieve("what is attention?")).toEqual([
+  test("returns chunks with score, text and metadata, best first, plus embedding usage", async () => {
+    const { chunks, usage } = await retrieve("what is attention?");
+    expect(usage).toEqual({ model: "test", promptTokens: 1, requests: 1 });
+    expect(chunks).toEqual([
       {
         id: chunkId("doc-1", 4),
         score: 0.91,
@@ -46,6 +48,7 @@ describe("retrieve", () => {
   test("embeds the query and searches with topK defaulting to 5", async () => {
     await retrieve("what is attention?");
     expect(DEFAULT_TOP_K).toBe(5);
+    expect(embedTexts).toHaveBeenCalledTimes(1); // usage comes from the same call
     expect(embedTexts).toHaveBeenCalledWith(["what is attention?"]);
     const [collection, body] = query.mock.calls[0]!;
     expect(collection).toBe(COLLECTION_NAME);

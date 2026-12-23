@@ -55,7 +55,7 @@ type Retrieval = {
 
 async function run(mode: Mode): Promise<Retrieval> {
   if (mode === "baseline") {
-    const chunks = await retrieve(question);
+    const { chunks, usage } = await retrieve(question);
     return {
       chunks,
       sources: chunks.map(
@@ -63,7 +63,7 @@ async function run(mode: Mode): Promise<Retrieval> {
           `${m.documentId} p.${m.pageNumber} chunk ${m.chunkIndex}  (score ${score.toFixed(4)})`,
       ),
       llmUsage: [],
-      embedding: [], // retrieve() doesn't report embedding usage
+      embedding: [usage],
     };
   }
   if (mode === "corrective") {
