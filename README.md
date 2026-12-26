@@ -1,150 +1,196 @@
 # rag-experiments
 
-While implementing vectorless RAG, I wanted to see how much difference the way we retrieve information actually makes. A good generation prompt isn't much use if the LLM never receives the information it needs.
+I'd implemented conventional vector search before and experimented with query rewriting, HyDE and corrective retrieval. When I started working with vectorless RAG, it didn't make much sense to me to just use it in another RAG application without getting into the nitty-gritty of how these approaches differ.
 
-I'd already implemented conventional vector search and experimented with query rewriting, HyDE and corrective retrieval. Instead of building another chat application, I wanted to compare the three approaches on the same document, using the same questions and generation model. How often do they find the right information, and how much extra time and tokens does that take?
+So I picked a paper, put together a set of questions and ran them through three different RAG pipelines: baseline vector retrieval, corrective retrieval and tree-based vectorless retrieval. I wanted to see where each one does well, where it fails, and what it takes to get a better answer.
 
-## What I found
+The numbers here will vary with the document, chunking strategy, models, questions, amount of context retrieved and several other factors. They're meant to give a sense of the trade-offs, not establish which approach is universally better.
 
-I ran 15 questions against [Attention Is All You Need](https://arxiv.org/abs/1706.03762), once per strategy. All 45 executions completed successfully.
+## Results
+
+I used [Attention Is All You Need](docs/attention.pdf) ([paper on arXiv](https://arxiv.org/abs/1706.03762)), a 15-page PDF, and ran the same 15 questions through each pipeline. All 45 runs completed successfully.
+
+### Query-time results
 
 | | Baseline | Corrective | Vectorless |
 | :--- | ---: | ---: | ---: |
 | Relevant page matches | 8/12 (67%) | 10/12 (83%) | **12/12 (100%)** |
-| Answer correctness (out of 2) | 1.73 | **2.00** | **2.00** |
-| Faithfulness (out of 2) | 1.80 | 1.93 | **2.00** |
-| Average latency | **1.54s** | 5.98s | 4.46s |
-| Average LLM tokens | **1,432** | 4,479 | 6,201 |
-| Average embedding tokens | 19 | 200 | **0** |
-| Incorrect refusals | 2/12 | 0/12 | 0/12 |
+| Answer correctness (out of 2) | 1.73 | 2.00 | 2.00 |
+| Faithfulness (out of 2) | 1.80 | 1.93 | 2.00 |
+| Average retrieval time | **0.28s** | 4.68s | 3.18s |
+| Average total latency | **1.54s** | 5.98s | 4.46s |
+| Average retrieval LLM tokens | 0 | 2,917 | 3,159 |
+| Average generation LLM tokens | 1,432 | 1,562 | 3,042 |
+| Average total LLM tokens | **1,432** | 4,479 | 6,201 |
+| Average embedding tokens | 19 | 200 | 0 |
+| Correct abstentions | 3/3 | 3/3 | 3/3 |
+| Incorrect abstentions | 2/12 | 0/12 | 0/12 |
 
-All three correctly declined to answer the three unanswerable questions.
+Latency and token usage are averages per question across all 15 questions. The relevance metric counts only the 12 answerable questions. The correctness and faithfulness scores come from an LLM judge, not human annotation.
 
-**These are query-time results only.** The token counts include retrieval-side LLM calls, such as vectorless node selection, and answer generation. They do not include building the indexes (initial chunk embeddings or PageIndex tree construction and summarization) or the separate judging step. I did not record PageIndex's indexing usage, so I can't calculate or compare its full indexing cost from this run.
+The more interesting difference was in paraphrased questions. All three pipelines scored 2/2 on direct questions, but baseline dropped to 1/2 on paraphrased ones. Corrective and vectorless both scored 2/2 there.
 
-What stood out wasn't the overall correctness score so much as where the difference came from. All three strategies scored 2/2 on the direct questions. The baseline dropped to an average of 1/2 on paraphrased questions, whereas the other two scored 2/2. For a simple question that closely matches the language of the document, the extra retrieval steps may not buy much.
+Vectorless was around 26% faster than corrective in this run, despite using around 38% more LLM tokens. Corrective retrieval can go through multiple rounds of model calls and searches before it gets to generation. Vectorless sends the tree to the model and then retrieves the selected pages, which can mean fewer sequential calls but more text to process.
 
-Vectorless retrieval was about 26% faster than corrective retrieval in this run, but used roughly 38% more LLM tokens. Fewer sequential model calls can reduce latency even when the amount of text processed is greater.
+### What about indexing?
 
-These are results from a small experiment, not a general ranking of RAG architectures. The judge's scores also need some scrutiny; more on that below.
+The query-time figures don't tell the whole story. Baseline and corrective retrieval share a vector index, while vectorless needs a document tree before it can retrieve anything.
 
-**Experiment artifacts:** [Dataset](eval/dataset.json) · [Full benchmark summary](eval/benchmark-results.md) · [Raw runs](eval/results/run-2026-12-23T13-07-23-584Z.jsonl) · [Judgements](eval/results/run-2026-12-23T13-07-23-584Z.scores.jsonl)
+| One-time indexing work | Shared vector index | Vectorless index |
+| :--- | ---: | ---: |
+| PDF pages | 15 | 15 |
+| Embedding requests | 1 | 0 |
+| Embedding tokens | 11,525 | 0 |
+| LLM requests | 0 | 14 |
+| LLM input tokens | 0 | 17,089 |
+| Cached LLM input tokens | — | 0 |
+| LLM output tokens | 0 | 2,835 |
+| Total LLM tokens | 0 | 19,924 |
 
-## How I built it
+The vector pipeline uses `text-embedding-3-small`. The measured PageIndex build uses `gpt-6-luna` for indexing and summarization.
 
-There are two separate phases: indexing, which prepares a document once, and retrieval, which happens each time a question comes in.
+While writing this up, I realised I hadn't recorded the LLM usage when building the original PageIndex tree. I ran a fresh indexing job in an isolated temporary directory using the same indexing configuration, leaving the index used for the benchmark untouched. It took 19.2 seconds, made 14 successful API requests, and the measured token totals matched the SDK's own usage totals.
+
+The vector token count comes from the earlier indexing run. I didn't record its build time, so there's no direct indexing latency comparison here.
+
+Zero embedding tokens doesn't mean vectorless indexing is free. Equally, embedding tokens and LLM input/output tokens have different prices; comparing their raw counts doesn't give a dollar-cost comparison. The tables exclude the separate LLM judging stage.
+
+**Data and results:** [Dataset](eval/dataset.json) · [Benchmark summary](eval/benchmark-results.md) · [Raw runs](eval/results/run-2026-12-23T13-07-23-584Z.jsonl) · [Judge scores](eval/results/run-2026-12-23T13-07-23-584Z.scores.jsonl) · [PageIndex indexing measurement](eval/results/pageindex-indexing-2026-12-26T05-32-25-285Z.json)
+
+## How the pipelines work
 
 ### Indexing
 
+Both paths start with the same PDF but organise its contents differently.
+
 ```mermaid
-flowchart LR
-    PDF["PDF"] --> P["Producer"]
-    P --> Q["BullMQ / Redis"]
-    Q --> W["Worker"]
-    W --> L["Load PDF pages"]
-    L --> C["Split into chunks"]
-    C --> E["Batch embeddings"]
-    E --> V[("Qdrant")]
-    PDF --> PI["PageIndex (Python)"]
-    PI --> T[("Local tree and page text")]
+flowchart TD
+    PDF["PDF"]
+    subgraph V["Vector indexing"]
+        direction TB
+        P["Producer"] --> Q["BullMQ / Redis"]
+        Q --> W["Worker"]
+        W --> C["Extract pages and split into chunks"]
+        C --> E["Generate embeddings"]
+        E --> DB[("Qdrant: vectors + text")]
+    end
+    subgraph T["Vectorless indexing"]
+        direction TB
+        PI["PageIndex"]
+        PI --> TREE[("Section tree: titles, page ranges, summaries")]
+        PI --> PAGE[("Original page text")]
+    end
+    PDF --> P
+    PDF --> PI
 ```
 
-For the vector path, I used BullMQ and Redis so the producer can submit an indexing job without waiting for the document to be processed. The worker loads the PDF, splits it into chunks of up to 1,000 characters with 200 characters of overlap, embeds them in batches and upserts them into Qdrant. The paper produced 52 chunks.
+**Vector indexing.** I used BullMQ and Redis to move document processing out of the producer. A worker extracts text with LangChain's PDFLoader, splits each page into chunks of up to 1,000 characters with 200-character overlap, generates embeddings in batches and stores them in Qdrant. This produced 52 chunks.
 
-I wanted reprocessing a job to be safe, so point IDs are deterministic UUIDv5 values derived from the document ID and chunk index. Repeated writes overwrite the corresponding points rather than inserting duplicates. Jobs use exponential backoff with up to three attempts, and the worker drains active work during graceful shutdown. There is still a limitation: re-indexing a document with fewer chunks can leave stale points behind.
+Chunk IDs are deterministic UUIDv5 values derived from the document ID and chunk index. If a job runs twice, Qdrant overwrites the corresponding points instead of creating duplicates. Jobs retry up to three attempts with exponential backoff. There's still an edge case: if a document is re-indexed with fewer chunks, old trailing points can remain.
 
-For the vectorless path, [PageIndex](https://github.com/VectifyAI/PageIndex) builds a tree of section titles, page ranges and summaries. The original page text is stored separately. Here's the [tree generated for the paper](examples/attention-tree.json). I used the local Python SDK with a thin TypeScript adapter, so I could reuse the rest of the application without adding a separate Python web service. Bun invokes a Python subprocess and reads JSON from stdout.
+[Producer](src/producer.ts) · [Worker](src/worker.ts) · [Chunk IDs](src/vector/chunk-id.ts) · [Qdrant](src/vector/qdrant.ts)
 
-Indexing code: [Producer](src/producer.ts) · [Worker](src/worker.ts) · [Vector storage](src/vector/qdrant.ts) · [PageIndex indexing](src/vectorless/pageindex_index.py) · [Python adapter](src/vectorless/pageindex.ts)
+**Vectorless indexing.** Rather than splitting a document into independent chunks for similarity search, [PageIndex](https://github.com/VectifyAI/PageIndex) gives me a tree representing its sections and their relationships. Each node has a title, a page range and, where available, a summary. The original page text is stored separately.
 
-### Three ways to retrieve context
+For example, the paper's Model Architecture section contains more specific subsections, including Positional Encoding. A retriever can use that structure to decide which pages to read.
 
-The answer-generation step is shared across all modes. Each retriever hands it passages of text and source metadata; it doesn't know how those passages were found.
+See the [actual tree](examples/attention-tree.json) generated for this experiment.
+
+I used PageIndex's local Python SDK. Rather than setting up a separate Python service, I wrote a small TypeScript adapter that launches a Python subprocess and parses its JSON output. The rest of the pipeline stays in TypeScript.
+
+[PageIndex indexing](src/vectorless/pageindex_index.py) · [Python reader](src/vectorless/pageindex_read.py) · [TypeScript adapter](src/vectorless/pageindex.ts) · [Index usage measurement](eval/measure_pageindex_indexing.py)
+
+### Retrieval
 
 ```mermaid
-flowchart TB
-    Q["User question"]
+flowchart TD
+    Q["Question"]
     subgraph B["Baseline"]
         direction TB
-        B1["Embed original question"] --> B2["Qdrant: top 5 chunks"]
+        B1["Embed question"] --> B2["Find top 5 chunks"]
     end
     subgraph C["Corrective"]
         direction TB
-        C1["Query translation + HyDE"] --> C2["Batch embed and search"]
-        C2 --> C3["Reciprocal rank fusion"]
-        C3 --> C4{"Context sufficient?"}
-        C4 -->|"No, retry budget remains"| C5["Refine query, search and append"]
+        C1["Query translation + HyDE"] --> C2["Embed and search"]
+        C2 --> C3["Fuse rankings (RRF)"]
+        C3 --> C4{"Enough context?"}
+        C4 -->|"No, can retry"| C5["Refine query and add new chunks"]
         C5 --> C4
     end
     subgraph L["Vectorless"]
         direction TB
-        L1["Question + document tree"] --> L2["LLM selects node IDs"]
-        L2 --> L3["Resolve nodes and deduplicate page ranges"]
+        L1["Read document tree"] --> L2["LLM selects relevant nodes"]
+        L2 --> L3["Resolve unique pages"]
         L3 --> L4["Read original page text"]
     end
     Q --> B1
     Q --> C1
     Q --> L1
     B2 --> G["Shared answer generation"]
-    C4 -->|"Yes or done correcting"| G
+    C4 -->|"Yes or correction stops"| G
     L4 --> G
-    G --> A["Grounded answer + sources"]
+    G --> A["Answer + sources"]
 ```
 
-**Baseline.** Embed the question with `text-embedding-3-small` (1,536 dimensions) and take the five nearest chunks from Qdrant using cosine similarity. [Implementation](src/vector/retrieve.ts)
+**Baseline.** The original question is embedded using the same model as indexing. Qdrant returns the five closest chunks by cosine similarity. Those chunks go to the generator.
 
-**Corrective.** Query translation produces a clearer rewrite, a broader step-back question and up to four sub-questions. HyDE generates a hypothetical answer passage; it's used to search, never as evidence for generation. The two prompts run concurrently. After deduplication the search inputs are embedded in a batch, searched concurrently and merged with reciprocal rank fusion (RRF, k = 60).
+[Code](src/vector/retrieve.ts)
 
-The top five fused chunks go through a context-sufficiency check. If the evidence is incomplete, the model suggests a better search query. Up to two corrections add unique chunks to the existing context. The loop stops early on a repeated query or no new chunks; generation still runs if the final verdict is insufficient, and can decline to answer. [Implementation](src/advanced/)
+**Corrective.** The original question goes through query translation and HyDE concurrently. Translation produces a rewrite, a broader step-back question and up to four sub-questions. HyDE creates a hypothetical answer-like passage to use for searching, not as evidence for the final answer.
 
-**Vectorless.** The model sees an indented table of contents derived from the indexed tree, not an embedding of the question. It returns relevant node IDs. I validate the IDs, expand and deduplicate the selected page ranges, and retrieve the original text of those pages. There is no vector store involved in this retrieval path. This is a deliberately simple tree-selection approach using PageIndex, not a reproduction of its full agentic search. [Implementation](src/vectorless/)
+After removing duplicate search inputs, I embed them in a batch, search Qdrant concurrently and merge the rankings with reciprocal rank fusion (RRF). RRF combines results by their positions in the ranked lists rather than trying to compare cosine scores from different queries.
 
-All three are exposed through [`src/rag.ts`](src/rag.ts), which handles retrieval, shared generation and usage/latency reporting.
+The top five fused chunks go through an LLM context evaluation. If they're insufficient, the evaluator suggests a refined query and the pipeline searches again, keeping the earlier context and adding new chunks. Corrections are capped at two, with early exits for repeated queries or no new chunks. If the context is still insufficient after that, the generator can decline to answer.
 
-## Evaluating the answers
+[Query translation](src/advanced/query-translation.ts) · [HyDE](src/advanced/hyde.ts) · [RRF](src/advanced/rrf.ts) · [Advanced retrieval](src/advanced/advanced-retrieve.ts) · [Corrective retrieval](src/advanced/corrective-retrieve.ts)
 
-I wanted to measure two things separately: whether we found the right information and whether we answered the question correctly.
+**Vectorless.** I format the indexed tree as an indented table of contents and send it to the model along with the question. The model selects node IDs, which I validate against the tree. I then expand those nodes into page ranges, remove overlapping pages and fetch their original text.
 
-The [dataset](eval/dataset.json) contains five direct, four paraphrased, three multi-section and three unanswerable questions. Each has a reference answer and, where applicable, labelled PDF pages. Some questions need every labelled page; for others, any one of the pages is sufficient.
+This implementation uses PageIndex to build and store the tree, with my own node-selection and retrieval logic. It sends the whole table of contents to the selection model rather than implementing a multi-step tree search. No embeddings or vector database are involved in this path.
+
+[Node selection](src/vectorless/select-nodes.ts) · [Vectorless retrieval](src/vectorless/vectorless-retrieve.ts)
+
+All three pipelines use the same [answer generator](src/generation/generate-answer.ts), which receives the retrieved text, answers using that context and cites the passages it used. It doesn't need to know which retrieval strategy was used. The common entry point is [`runRag` in src/rag.ts](src/rag.ts).
+
+## How I evaluated it
+
+Getting the right page and producing the right answer are two different things, so I measured them separately.
+
+The [dataset](eval/dataset.json) has five direct questions, four paraphrased questions, three that draw on multiple sections and three deliberately unanswerable questions. Each contains a reference answer and a list of relevant pages where applicable.
 
 ```mermaid
 flowchart LR
-    D["15 questions"] --> R["Run all 3 modes"]
-    R --> J[("45 run records")]
-    J --> P["Correctness judge"]
-    J --> F["Faithfulness judge"]
-    P --> S[("45 score records")]
+    D["15 questions × 3 modes"] --> R[("45 saved runs")]
+    R --> P["Page matching"]
+    R --> C["Correctness judge"]
+    R --> F["Faithfulness judge"]
+    C --> S[("45 saved scores")]
     F --> S
-    J --> A["Aggregate by mode"]
-    S --> A
-    A --> M["Markdown benchmark report"]
+    P --> M["Benchmark report"]
+    S --> M
+    R --> M
 ```
 
-The two judges see different things:
+- **Page match:** compare the retrieved page numbers against the labelled pages. Some questions require all their labelled pages; others only need one.
+- **Correctness (0–2):** compare the generated answer to the reference answer. The judge sees the question and whether it is answerable, but not the retrieved passages.
+- **Faithfulness (0–2):** check whether the answer is supported by its retrieved context. This judge doesn't see the reference answer.
+- **Abstention:** whether the answer declines to provide information. This is desirable for an unanswerable question but not for an answerable one.
 
-- **Correctness (0–2):** question, answerability, reference answer and generated answer. No retrieved passages.
-- **Faithfulness (0–2):** generated answer and the retrieved passages. No reference answer.
-- **Page match:** an ordinary programmatic comparison of retrieved page numbers against the dataset. No LLM involved.
-- **Abstention:** whether the answer declines to answer; appropriate for unanswerable questions, a failure for answerable ones.
+Neither judge is explicitly told which retrieval mode produced the answer. Both use the same model family as the generator (`gpt-5.4-mini` in the benchmark). Judging and aggregation work on saved JSONL records, so neither requires running retrieval again.
 
-Neither judge is told which retrieval strategy produced the answer. The judges use the same model family as the generator (`gpt-5.4-mini` in the published run). The evaluation is separate from retrieval: I can rejudge or summarize the saved responses without running the RAG pipelines again.
+[Runner](eval/run.ts) · [Judge](eval/judge.ts) · [Aggregation](eval/summarize.ts)
 
-Code: [Run](eval/run.ts) · [Judge](eval/judge.ts) · [Summarize](eval/summarize.ts)
+### What the scores miss
 
-### A few things the averages don't tell you
+A page match isn't proof that a vector chunk contains the necessary information, and a missed page doesn't necessarily mean the answer is wrong. Corrective scored full correctness despite missing two labelled page matches. Page matching also doesn't penalise irrelevant pages; retrieving half the paper can score just as well as retrieving only the relevant page.
 
-- In the two baseline failures, the pipeline didn't find the expected page and declined to answer. Both advanced pipelines received full correctness marks. The corrective configuration combines several retrieval techniques, so this experiment doesn't isolate which individual technique was responsible.
-- Corrective retrieval got full correctness on all 15 questions despite missing two labelled page matches. Other passages can contain enough information, and a page-level match is not proof that a vector chunk contains the necessary evidence.
-- There is a concrete weakness in the judge: on `multi-section-01`, baseline and corrective omitted the base model's training duration but still received 2/2. A perfect average correctness score here means the judge awarded full marks, not that every answer was independently verified as complete.
-- Vectorless retrieval can return broad sections and send entire pages to the generator. This helps coverage, but the additional context is reflected in generation token usage. The current implementation doesn't impose a maximum page budget.
+I also found a weakness in the judge. On `multi-section-01`, baseline and corrective omitted the base model's training duration but still received 2/2. So I wouldn't read a perfect average correctness score as a guarantee that every answer is complete.
 
-The [complete report](eval/benchmark-results.md) includes question-category scores, retrieval and generation latency separately, and token counts for each stage.
+Vectorless can select a broad parent section, which means all its pages may end up in the final context. That helps coverage but increases token consumption. This implementation has no explicit page budget.
 
-## Run it yourself
+## Running the experiment
 
-Requirements: Bun, Python 3.10+, Docker Compose and an OpenAI API key. I used Bun 1.4.0 and Python 3.12. Indexing and the API-backed parts of evaluation incur usage charges.
-
-All commands are run from the repository root.
+You'll need Bun, Python, Docker Compose and an OpenAI API key. I used Bun 1.4.0 and Python 3.12. Run the commands from the repository root.
 
 ```bash
 bun install --frozen-lockfile
@@ -154,11 +200,13 @@ cp .env.example .env
 docker compose up -d --wait
 ```
 
-On Windows with Git Bash, use `.venv/Scripts/python.exe` in place of `.venv/bin/python`. Set `OPENAI_API_KEY` in `.env`; the available settings are in [`.env.example`](.env.example).
+On Windows with Git Bash, replace `.venv/bin/python` with `.venv/Scripts/python.exe`. Set `OPENAI_API_KEY` in `.env`. Model and other settings are documented in [`.env.example`](.env.example).
 
-The test paper is already included as [`docs/attention.pdf`](docs/attention.pdf). No separate download is needed.
+The [PDF](docs/attention.pdf) is already in the repository.
 
-**1. Index the document.** Start the vector indexing worker in one terminal:
+**1. Index the document**
+
+Start the worker:
 
 ```bash
 bun src/worker.ts
@@ -170,31 +218,31 @@ In another terminal:
 bun src/producer.ts doc-1 docs/attention.pdf
 ```
 
-Wait for the worker to finish. Then build the PageIndex tree:
+Wait for indexing to finish, then generate the PageIndex tree:
 
 ```bash
 .venv/bin/python src/vectorless/pageindex_index.py
 ```
 
-Use the document ID printed by PageIndex in the commands below. The local `.pageindex/` store is generated on your own machine.
+This prints a PageIndex document ID. Keep it for the vectorless queries.
 
-**2. Ask a question.**
+**2. Try the three pipelines**
 
 ```bash
-PI_DOC="pi-your-document-id"  # replace with the printed ID
+PI_DOC="pi-your-document-id"
 
-bun src/query.ts "Why are the dot products scaled?"
+bun src/query.ts --mode baseline "Why are the dot products scaled?"
 bun src/query.ts --mode corrective "Why are the dot products scaled?"
 bun src/query.ts --mode vectorless --doc "$PI_DOC" "Why are the dot products scaled?"
 ```
 
-**3. Benchmark.**
+**3. Run the benchmark**
 
 ```bash
 bun eval/run.ts --vector-doc doc-1 --pageindex-doc "$PI_DOC" --limit 1
 ```
 
-Remove `--limit 1` to run all 45 combinations. Set `RUN` to the newly printed results path.
+Remove `--limit 1` to run all 45 combinations. Use the results path printed by the runner:
 
 ```bash
 RUN="eval/results/run-your-timestamp.jsonl"
@@ -203,20 +251,26 @@ bun eval/judge.ts "$RUN"
 bun eval/summarize.ts "$RUN"
 ```
 
-Judging makes two requests per successful run and replaces the corresponding scores file. Summarizing only reads the two saved files; it makes no API requests. To reproduce the published summary without rerunning the experiment:
+To regenerate the published report directly from the saved results (no API calls):
 
 ```bash
 bun eval/summarize.ts eval/results/run-2026-12-23T13-07-23-584Z.jsonl
 ```
 
-Run the tests with `bun test`.
+To measure a fresh PageIndex build without touching your existing index:
 
-## What I would change in a larger experiment
+```bash
+.venv/bin/python eval/measure_pageindex_indexing.py
+```
 
-This experiment uses one short, widely known paper and one execution per question. A larger benchmark would need less familiar documents, more questions, repeated runs, a calibrated human-reviewed judge, and comparable context budgets across strategies. The current page-match metric also doesn't penalize irrelevant pages. The fact that vectorless returned every labelled page shouldn't be confused with retrieving only the relevant information.
+This makes paid API calls and saves a measurement JSON file under `eval/results/`. Run the TypeScript test suite with `bun test`.
 
-The reported timings include network latency and Python subprocess startup, and the strategies ran sequentially in a fixed order. I haven't compared the one-time cost of building the two indexes, actual dollar cost, performance under concurrent requests, or hybrid search.
+## Where I'd take this further
 
-My takeaway from building this is that retrieval strategy should be chosen based on the questions the system actually receives. More sophisticated retrieval helped in this small benchmark when queries were phrased differently from the source. It also introduced costs that simply weren't justified for every question.
+One short, widely known paper and 15 questions aren't enough to decide whether an approach is ready for a production use case. I would repeat the experiment on longer, less familiar documents; control the amount of context passed to generation; and manually check the judges against reference answers. I would also measure latency over repeated runs, including under concurrent load, and calculate actual API expenditure instead of comparing token counts alone. The timings here include network delays and, in the vectorless path, Python subprocess startup.
+
+The corrective configuration combines query translation, HyDE, rank fusion and context evaluation. It would be worth testing each technique individually to find out how much it actually contributes.
+
+For this experiment, the baseline was quick and cheap in terms of model usage, particularly for direct questions. The other two handled paraphrased questions better, but incurred additional overhead in different places. That is the distinction I wanted to get a feel for before using vectorless retrieval in another application.
 
 [MIT License](LICENSE)
