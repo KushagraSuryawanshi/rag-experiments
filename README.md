@@ -1,10 +1,8 @@
 # rag-experiments
 
-While working on vectorless RAG, I wanted to see how much difference the retrieval strategy actually makes. A lot can go wrong before the LLM even gets a chance to answer a question. A well-written generation prompt is of little use if the information it needs never makes it into the context.
+While implementing vectorless RAG, I wanted to see how much difference the way we retrieve information actually makes. A good generation prompt isn't much use if the LLM never receives the information it needs.
 
-I had already implemented conventional vector search and experimented with query rewriting, HyDE and corrective retrieval. Tree-based retrieval gave me another way to approach the same problem, so I decided to compare the three instead of building another chat application around them.
-
-The idea was to keep the document, questions and answer-generation model the same, change how information gets retrieved, and see what that change buys in answer quality, latency and token consumption.
+I'd already implemented conventional vector search and experimented with query rewriting, HyDE and corrective retrieval. Instead of building another chat application, I wanted to compare the three approaches on the same document, using the same questions and generation model. How often do they find the right information, and how much extra time and tokens does that take?
 
 ## What I found
 
@@ -20,7 +18,9 @@ I ran 15 questions against [Attention Is All You Need](https://arxiv.org/abs/170
 | Average embedding tokens | 19 | 200 | **0** |
 | Incorrect refusals | 2/12 | 0/12 | 0/12 |
 
-All three correctly abstained on the three unanswerable questions.
+All three correctly declined to answer the three unanswerable questions.
+
+**These are query-time results only.** The token counts include retrieval-side LLM calls, such as vectorless node selection, and answer generation. They do not include building the indexes (initial chunk embeddings or PageIndex tree construction and summarization) or the separate judging step. I did not record PageIndex's indexing usage, so I can't calculate or compare its full indexing cost from this run.
 
 What stood out wasn't the overall correctness score so much as where the difference came from. All three strategies scored 2/2 on the direct questions. The baseline dropped to an average of 1/2 on paraphrased questions, whereas the other two scored 2/2. For a simple question that closely matches the language of the document, the extra retrieval steps may not buy much.
 
@@ -49,11 +49,11 @@ flowchart LR
     PI --> T[("Local tree and page text")]
 ```
 
-For the vector path, I used BullMQ and Redis to decouple indexing from the process that submits the work. The worker loads the PDF, splits it into chunks of up to 1,000 characters with 200 characters of overlap, embeds them in batches and upserts them into Qdrant. The paper produced 52 chunks.
+For the vector path, I used BullMQ and Redis so the producer can submit an indexing job without waiting for the document to be processed. The worker loads the PDF, splits it into chunks of up to 1,000 characters with 200 characters of overlap, embeds them in batches and upserts them into Qdrant. The paper produced 52 chunks.
 
 I wanted reprocessing a job to be safe, so point IDs are deterministic UUIDv5 values derived from the document ID and chunk index. Repeated writes overwrite the corresponding points rather than inserting duplicates. Jobs use exponential backoff with up to three attempts, and the worker drains active work during graceful shutdown. There is still a limitation: re-indexing a document with fewer chunks can leave stale points behind.
 
-The vectorless path uses [PageIndex](https://github.com/VectifyAI/PageIndex) to build a hierarchical index with section titles, page ranges and summaries. The original page text is stored separately. Here's the [tree generated for the paper](examples/attention-tree.json). I used the local Python SDK with a thin TypeScript adapter, so I could reuse the rest of the application without adding a separate Python web service. Bun invokes a Python subprocess and reads JSON from stdout.
+For the vectorless path, [PageIndex](https://github.com/VectifyAI/PageIndex) builds a tree of section titles, page ranges and summaries. The original page text is stored separately. Here's the [tree generated for the paper](examples/attention-tree.json). I used the local Python SDK with a thin TypeScript adapter, so I could reuse the rest of the application without adding a separate Python web service. Bun invokes a Python subprocess and reads JSON from stdout.
 
 Indexing code: [Producer](src/producer.ts) · [Worker](src/worker.ts) · [Vector storage](src/vector/qdrant.ts) · [PageIndex indexing](src/vectorless/pageindex_index.py) · [Python adapter](src/vectorless/pageindex.ts)
 
@@ -103,7 +103,7 @@ All three are exposed through [`src/rag.ts`](src/rag.ts), which handles retrieva
 
 ## Evaluating the answers
 
-I wanted to distinguish whether the pipeline found the right evidence from whether it produced the right answer. Those are related, but not the same.
+I wanted to measure two things separately: whether we found the right information and whether we answered the question correctly.
 
 The [dataset](eval/dataset.json) contains five direct, four paraphrased, three multi-section and three unanswerable questions. Each has a reference answer and, where applicable, labelled PDF pages. Some questions need every labelled page; for others, any one of the pages is sufficient.
 
@@ -127,7 +127,7 @@ The two judges see different things:
 - **Page match:** an ordinary programmatic comparison of retrieved page numbers against the dataset. No LLM involved.
 - **Abstention:** whether the answer declines to answer; appropriate for unanswerable questions, a failure for answerable ones.
 
-The retrieval mode is not explicitly shown to either judge. Both use the same model family as the generator (`gpt-5.4-mini` in the published run). The evaluation is separate from retrieval: I can rejudge or summarize the saved responses without running the RAG pipelines again.
+Neither judge is told which retrieval strategy produced the answer. The judges use the same model family as the generator (`gpt-5.4-mini` in the published run). The evaluation is separate from retrieval: I can rejudge or summarize the saved responses without running the RAG pipelines again.
 
 Code: [Run](eval/run.ts) · [Judge](eval/judge.ts) · [Summarize](eval/summarize.ts)
 
@@ -156,7 +156,7 @@ docker compose up -d --wait
 
 On Windows with Git Bash, use `.venv/Scripts/python.exe` in place of `.venv/bin/python`. Set `OPENAI_API_KEY` in `.env`; the available settings are in [`.env.example`](.env.example).
 
-Save [the paper](https://arxiv.org/pdf/1706.03762) as `docs/attention.pdf`.
+The test paper is already included as [`docs/attention.pdf`](docs/attention.pdf). No separate download is needed.
 
 **1. Index the document.** Start the vector indexing worker in one terminal:
 
@@ -215,7 +215,7 @@ Run the tests with `bun test`.
 
 This experiment uses one short, widely known paper and one execution per question. A larger benchmark would need less familiar documents, more questions, repeated runs, a calibrated human-reviewed judge, and comparable context budgets across strategies. The current page-match metric also doesn't penalize irrelevant pages. The fact that vectorless returned every labelled page shouldn't be confused with retrieving only the relevant information.
 
-The reported timings include network latency and Python subprocess startup, and the strategies ran sequentially in a fixed order. Indexing cost, dollar cost, throughput and hybrid search aren't part of the comparison.
+The reported timings include network latency and Python subprocess startup, and the strategies ran sequentially in a fixed order. I haven't compared the one-time cost of building the two indexes, actual dollar cost, performance under concurrent requests, or hybrid search.
 
 My takeaway from building this is that retrieval strategy should be chosen based on the questions the system actually receives. More sophisticated retrieval helped in this small benchmark when queries were phrased differently from the source. It also introduced costs that simply weren't justified for every question.
 
