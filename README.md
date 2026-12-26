@@ -41,19 +41,18 @@ The query-time figures don't tell the whole story. Baseline and corrective retri
 | PDF pages | 15 | 15 |
 | Embedding requests | 1 | 0 |
 | Embedding tokens | 11,525 | 0 |
-| LLM requests | 0 | 14 |
+| Generative LLM requests | 0 | 14 |
 | LLM input tokens | 0 | 17,089 |
-| Cached LLM input tokens | — | 0 |
 | LLM output tokens | 0 | 2,835 |
-| Total LLM tokens | 0 | 19,924 |
+| **Total tokens processed** | **11,525** | **19,924** |
 
 The vector pipeline uses `text-embedding-3-small`. The measured PageIndex build uses `gpt-6-luna` for indexing and summarization.
 
-While writing this up, I realised I hadn't recorded the LLM usage when building the original PageIndex tree. I ran a fresh indexing job in an isolated temporary directory using the same indexing configuration, leaving the index used for the benchmark untouched. It took 19.2 seconds, made 14 successful API requests, and the measured token totals matched the SDK's own usage totals.
+While writing this up, I realised I hadn't recorded the LLM usage when building the original PageIndex tree. I ran a fresh indexing job in an isolated temporary directory using the same indexing configuration, leaving the index used for the benchmark untouched. It took 19.2 seconds, made 14 successful API requests with no cached input tokens, and the measured token totals matched the SDK's own usage totals.
 
 The vector token count comes from the earlier indexing run. I didn't record its build time, so there's no direct indexing latency comparison here.
 
-Zero embedding tokens doesn't mean vectorless indexing is free. Equally, embedding tokens and LLM input/output tokens have different prices; comparing their raw counts doesn't give a dollar-cost comparison. The tables exclude the separate LLM judging stage.
+Embedding and LLM input/output tokens are priced differently, so the combined token counts aren't a direct monetary cost comparison. The tables exclude the separate LLM judging stage.
 
 **Data and results:** [Dataset](eval/dataset.json) · [Benchmark summary](eval/benchmark-results.md) · [Raw runs](eval/results/run-2026-12-23T13-07-23-584Z.jsonl) · [Judge scores](eval/results/run-2026-12-23T13-07-23-584Z.scores.jsonl) · [PageIndex indexing measurement](eval/results/pageindex-indexing-2026-12-26T05-32-25-285Z.json)
 
@@ -265,12 +264,16 @@ To measure a fresh PageIndex build without touching your existing index:
 
 This makes paid API calls and saves a measurement JSON file under `eval/results/`. Run the TypeScript test suite with `bun test`.
 
-## Where I'd take this further
+## Closing thoughts
 
-One short, widely known paper and 15 questions aren't enough to decide whether an approach is ready for a production use case. I would repeat the experiment on longer, less familiar documents; control the amount of context passed to generation; and manually check the judges against reference answers. I would also measure latency over repeated runs, including under concurrent load, and calculate actual API expenditure instead of comparing token counts alone. The timings here include network delays and, in the vectorless path, Python subprocess startup.
+An experiment on a 15-page research paper doesn't tell me how these pipelines would behave on a customer support knowledge base with information spread across hundreds of articles, or on a long contract where several clauses need to be read together.
 
-The corrective configuration combines query translation, HyDE, rank fusion and context evaluation. It would be worth testing each technique individually to find out how much it actually contributes.
+For an actual application, I'd run a more detailed version of this experiment with the documents and questions relevant to that use case. I'd compare the approaches with similar context budgets, manually review the judge's scores, and measure actual API costs and latency over repeated runs, including concurrent requests. The timings here include network delays and, for vectorless retrieval, Python subprocess startup.
 
-For this experiment, the baseline was quick and cheap in terms of model usage, particularly for direct questions. The other two handled paraphrased questions better, but incurred additional overhead in different places. That is the distinction I wanted to get a feel for before using vectorless retrieval in another application.
+For this particular paper, though, the document structure was useful. If I'm asking about positional encoding, there's a section dedicated to it that the tree-based retriever can select. At the same time, the baseline had no trouble with direct questions like how many attention heads the model uses.
+
+I can already see how many tokens query translation, HyDE, embeddings and context evaluation consume individually. If I wanted to know whether HyDE alone justifies its extra overhead, though, I'd need to compare the quality of answers with and without it.
+
+I could've read somebody else's benchmark and moved on, but I wanted to implement the three pipelines myself and get a feel for the differences. I'm probably going to be a little less keen to throw every RAG pattern I know at the next PDF without first checking whether the simple version is even struggling.
 
 [MIT License](LICENSE)
