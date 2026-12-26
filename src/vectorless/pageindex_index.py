@@ -17,18 +17,29 @@ TREE_OUT = ROOT / "examples" / "attention-tree.json"
 # LiteLLM name; also used for summaries unless PageIndex is told otherwise.
 INDEX_MODEL = os.environ.get("PAGEINDEX_INDEX_MODEL", "gpt-6-luna")
 
-client = PageIndexClient(index_model=INDEX_MODEL, storage_path=ROOT / ".pageindex")
 
-# Reuse an existing index: reindexing costs LLM calls and a new doc ID.
-existing = [
-    d for d in client.list_documents(limit=10000)["documents"]
-    if d["name"] == PDF.name and d["status"] == "completed"
-]
-doc_id = existing[0]["id"] if existing else client.submit_document(str(PDF))["doc_id"]
-print(f"Document ID: {doc_id}")
+# Shared with eval/measure_pageindex_indexing.py so both index identically.
+def create_client(storage_path):
+    return PageIndexClient(index_model=INDEX_MODEL, storage_path=storage_path)
 
-tree = client.get_document_structure(doc_id)
-TREE_OUT.parent.mkdir(exist_ok=True)
-TREE_OUT.write_text(json.dumps(tree, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
-print(json.dumps(tree, indent=2, ensure_ascii=False))
+
+def main():
+    client = create_client(ROOT / ".pageindex")
+
+    # Reuse an existing index: reindexing costs LLM calls and a new doc ID.
+    existing = [
+        d for d in client.list_documents(limit=10000)["documents"]
+        if d["name"] == PDF.name and d["status"] == "completed"
+    ]
+    doc_id = existing[0]["id"] if existing else client.submit_document(str(PDF))["doc_id"]
+    print(f"Document ID: {doc_id}")
+
+    tree = client.get_document_structure(doc_id)
+    TREE_OUT.parent.mkdir(exist_ok=True)
+    TREE_OUT.write_text(json.dumps(tree, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
+    print(json.dumps(tree, indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

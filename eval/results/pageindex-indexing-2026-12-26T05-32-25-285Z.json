@@ -1,0 +1,260 @@
+{
+  "runId": "2026-12-26T05-32-25-285Z",
+  "document": {
+    "file": "docs/attention.pdf",
+    "pages": 15
+  },
+  "config": {
+    "indexModel": "gpt-6-luna",
+    "summaryModel": "gpt-6-luna"
+  },
+  "versions": {
+    "python": "3.12.10",
+    "pageindex": "0.8.13",
+    "litellm": "1.114.2",
+    "openai": "3.74.1"
+  },
+  "latencyMs": 19153,
+  "usage": {
+    "requests": 14,
+    "failedRequests": 0,
+    "requestsMissingUsage": 0,
+    "inputTokens": 17089,
+    "cachedInputTokens": 0,
+    "outputTokens": 2835,
+    "reasoningTokens": 41,
+    "totalTokens": 19924
+  },
+  "usageByModel": {
+    "gpt-6-luna": {
+      "requests": 14,
+      "failedRequests": 0,
+      "requestsMissingUsage": 0,
+      "inputTokens": 17089,
+      "cachedInputTokens": 0,
+      "outputTokens": 2835,
+      "reasoningTokens": 41,
+      "totalTokens": 19924
+    }
+  },
+  "sdkUsage": {
+    "inputTokens": 17089,
+    "cachedInputTokens": 0,
+    "outputTokens": 2835,
+    "reasoningTokens": 41,
+    "totalTokens": 19924
+  },
+  "matchesSdkUsage": true,
+  "requests": [
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 4190,
+      "usage": {
+        "inputTokens": 1844,
+        "cachedInputTokens": 0,
+        "outputTokens": 219,
+        "reasoningTokens": 0,
+        "totalTokens": 2063
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 4137,
+      "usage": {
+        "inputTokens": 412,
+        "cachedInputTokens": 0,
+        "outputTokens": 102,
+        "reasoningTokens": 0,
+        "totalTokens": 514
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 3762,
+      "usage": {
+        "inputTokens": 636,
+        "cachedInputTokens": 0,
+        "outputTokens": 196,
+        "reasoningTokens": 0,
+        "totalTokens": 832
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 3542,
+      "usage": {
+        "inputTokens": 382,
+        "cachedInputTokens": 0,
+        "outputTokens": 194,
+        "reasoningTokens": 0,
+        "totalTokens": 576
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 4142,
+      "usage": {
+        "inputTokens": 932,
+        "cachedInputTokens": 0,
+        "outputTokens": 214,
+        "reasoningTokens": 0,
+        "totalTokens": 1146
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 3630,
+      "usage": {
+        "inputTokens": 442,
+        "cachedInputTokens": 0,
+        "outputTokens": 151,
+        "reasoningTokens": 0,
+        "totalTokens": 593
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 4637,
+      "usage": {
+        "inputTokens": 3164,
+        "cachedInputTokens": 0,
+        "outputTokens": 199,
+        "reasoningTokens": 0,
+        "totalTokens": 3363
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 4652,
+      "usage": {
+        "inputTokens": 1290,
+        "cachedInputTokens": 0,
+        "outputTokens": 277,
+        "reasoningTokens": 0,
+        "totalTokens": 1567
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 4383,
+      "usage": {
+        "inputTokens": 871,
+        "cachedInputTokens": 0,
+        "outputTokens": 230,
+        "reasoningTokens": 0,
+        "totalTokens": 1101
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 4155,
+      "usage": {
+        "inputTokens": 1153,
+        "cachedInputTokens": 0,
+        "outputTokens": 281,
+        "reasoningTokens": 0,
+        "totalTokens": 1434
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 4142,
+      "usage": {
+        "inputTokens": 1152,
+        "cachedInputTokens": 0,
+        "outputTokens": 238,
+        "reasoningTokens": 0,
+        "totalTokens": 1390
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 4388,
+      "usage": {
+        "inputTokens": 1545,
+        "cachedInputTokens": 0,
+        "outputTokens": 240,
+        "reasoningTokens": 0,
+        "totalTokens": 1785
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 2186,
+      "usage": {
+        "inputTokens": 1467,
+        "cachedInputTokens": 0,
+        "outputTokens": 200,
+        "reasoningTokens": 0,
+        "totalTokens": 1667
+      }
+    },
+    {
+      "path": "/v1/chat/completions",
+      "requestedModel": "gpt-6-luna",
+      "responseModel": "gpt-6-luna",
+      "status": 200,
+      "error": null,
+      "latencyMs": 1780,
+      "usage": {
+        "inputTokens": 1799,
+        "cachedInputTokens": 0,
+        "outputTokens": 94,
+        "reasoningTokens": 41,
+        "totalTokens": 1893
+      }
+    }
+  ]
+}
